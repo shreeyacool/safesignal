@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#3A5A45" />
+  <title>SafeSignal — Check in, or someone knows</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Fallback map library used when Google Maps API key is not configured -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner hidden" role="status">
+    <span>Offline mode active — your saved Safety Card is ready &amp; check-ins are queued for retry.</span>
+    <button type="button" id="btn-open-offline-card" class="btn-chip">Open Safety Card</button>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" data-view="home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <circle cx="12" cy="11" r="2.5"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>SafeSignal</strong>
+          <small>Forest-Calm Personal Safety</small>
+        </span>
+      </button>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <button type="button" class="nav-btn active" data-view="home">Home</button>
+        <button type="button" class="nav-btn" data-view="travel">Travel Plan</button>
+        <button type="button" class="nav-btn" data-view="community">Community &amp; Safe Spots</button>
+        <button type="button" class="nav-btn" data-view="setup">Contacts &amp; Privacy</button>
+        <button type="button" class="nav-btn" data-view="portal">
+          Trusted Portal
+          <span id="alert-badge" class="pill-count hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-maps-key" class="btn btn-ghost btn-sm" title="Configure Google Maps API Key">
+          <span class="dot-indicator" id="maps-provider-dot"></span>
+          <span id="maps-provider-label">Map Key</span>
+        </button>
+        <button type="button" id="btn-open-disguise" class="btn btn-sage-outline btn-sm">Calculator Disguise</button>
+        <button type="button" id="btn-auth-trigger" class="btn btn-primary btn-sm">Sign In</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- VIEW: HOME -->
+    <section id="view-home" class="view active">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow">Personal Safety &amp; Quiet Check-In Network</span>
+          <h1>Plan with local reports. Spot 24h safe places. If you don't check in, someone you trust knows.</h1>
+          <p class="hero-sub">
+            Built for real journeys: server-kept countdown timers, 24-hour safe spots like late-night medicals along dark roads, a real calculator disguise with normal &amp; duress PINs, multilingual Voice SOS, and privacy-first community alerts.
+          </p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-primary btn-lg" data-view="travel">Start a Travel Plan</button>
+            <button type="button" class="btn btn-sage-soft btn-lg" data-view="community">Safe Spots &amp; Reports</button>
+            <button type="button" id="btn-hero-demo" class="btn btn-ghost btn-lg">Instant Demo Account</button>
+          </div>
+          <div class="hero-trust-strip">
+            <span>24h Safe Spots &amp; Medicals</span>
+            <span>No Public Vehicle Plates</span>
+            <span>English · हिन्दी · मराठी Voice SOS</span>
+            <span>Server-Backed Escalation</span>
+          </div>
+        </div>
+
+        <aside class="hero-status-panel">
+          <div class="status-panel-header">
+            <span class="status-dot"></span>
+            <span id="home-user-greeting">Guest Preview</span>
+          </div>
+          <div id="home-active-trip-box" class="mini-card">
+            <p class="muted-label">Current Journey</p>
+            <h3 id="home-trip-title">No active journey</h3>
+            <p id="home-trip-meta" class="muted-text">Set your ETA, escalation window, and secret voice phrase before heading out.</p>
+            <button type="button" class="btn btn-primary btn-full" data-view="travel">Plan &amp; Start Trip</button>
+          </div>
+
+          <div class="mini-grid-2">
+            <div class="stat-tile">
+              <span class="muted-label">Trusted Circle</span>
+              <strong id="home-contacts-count">0 / 3</strong>
+              <small>Contacts saved</small>
+            </div>
+            <div class="stat-tile">
+              <span class="muted-label">Dual PINs</span>
+              <strong id="home-pins-status">Not set</strong>
+              <small>Normal &amp; Duress</small>
+            </div>
+          </div>
+
+          <div class="quick-actions-row">
+            <button type="button" id="btn-home-offline-card" class="btn btn-sage-soft btn-sm">Saved Safety Card</button>
+            <button type="button" id="btn-home-fakecall" class="btn btn-sage-soft btn-sm">Fake Call</button>
+            <button type="button" class="btn btn-sage-outline btn-sm" data-view="community">Nearest Safe Spots</button>
+          </div>
+        </aside>
+      </div>
+
+      <section class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon">01</div>
+          <h3>24h Safe Spots on Dark Roads</h3>
+          <p>Spot open 24-hour medicals, lit petrol stations, hospitals, and staffed transit kiosks under a dedicated <strong>Nearest Help Spot</strong> view.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">02</div>
+          <h3>Two-Stage Calm Escalation</h3>
+          <p>First delay asks Contact 1 to check on you (Confirm OK, Wait 10m, or Alert All). Second delay notifies all 3 contacts with your search circle.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">03</div>
+          <h3>Calculator Disguise &amp; Duress PIN</h3>
+          <p>A working calculator hides SafeSignal. Enter your Normal PIN to unlock, or your Duress PIN to silently alert all 3 contacts and clear the screen.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">04</div>
+          <h3>Random-Phrase Voice SOS</h3>
+          <p>Pick a casual phrase in English, Hindi, or Marathi (e.g. <em>"Did I leave the stove on"</em>) to discreetly trigger SOS without alerting anyone nearby.</p>
+        </article>
+      </section>
+
+      <section class="limits-card">
+        <div>
+          <h3>Privacy-First &amp; Honest Web Limits</h3>
+          <p>SafeSignal never exposes vehicle license plates in public reports, lets you share a privacy search circle instead of exact GPS, and notifies your chosen 3 trusted contacts directly without relying on automated police dialing.</p>
+        </div>
+        <button type="button" class="btn btn-sage-soft" data-view="setup">Review Privacy Controls</button>
+      </section>
+    </section>
+
+    <!-- VIEW: TRAVEL PLAN & ACTIVE JOURNEY -->
+    <section id="view-travel" class="view">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow">Journey Shield</span>
+          <h2>Travel Plan &amp; Live Check-In Timer</h2>
+        </div>
+        <div id="travel-mode-badges" class="badge-row"></div>
+      </div>
+
+      <datalist id="known-places-list">
+        <option value="Fergusson College Road, Pune"></option>
+        <option value="Koregaon Park Lane 5, Pune"></option>
+        <option value="Shivajinagar Bus Stand, Pune"></option>
+        <option value="Kothrud Depot, Pune"></option>
+        <option value="Pune Railway Station"></option>
+        <option value="MG Road, Camp, Pune"></option>
+        <option value="JM Road, Pune"></option>
+        <option value="Deccan Gymkhana, Pune"></option>
+      </datalist>
+
+      <div class="split-layout">
+        <!-- Left column: Planner OR Active Trip Dashboard -->
+        <div class="panel">
+          <!-- PLANNER FORM -->
+          <div id="trip-planner-panel">
+            <div class="panel-title-row">
+              <h3>1. Route &amp; Safety Check</h3>
+              <select id="preset-route-select" class="input-compact" aria-label="Choose preset route">
+                <option value="">Quick Demo Routes…</option>
+              </select>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Origin</span>
+                <input type="text" id="trip-origin-input" list="known-places-list" placeholder="Type landmark or click map" />
+              </label>
+              <label class="field">
+                <span>Destination</span>
+                <input type="text" id="trip-dest-input" list="known-places-list" placeholder="Type landmark or click map" />
+              </label>
+            </div>
+            <div class="map-pick-bar">
+              <button type="button" id="btn-pick-origin" class="btn btn-chip">Pick Origin on Map</button>
+              <button type="button" id="btn-pick-dest" class="btn btn-chip">Pick Destination on Map</button>
+              <button type="button" id="btn-use-my-loc" class="btn btn-chip">Use My GPS</button>
+            </div>
+
+            <div id="route-safety-box" class="route-banner neutral">
+              <div>
+                <strong id="route-safety-label">Not enough data</strong>
+                <p id="route-safety-summary">Pick an origin and destination to score community reports along the corridor.</p>
+              </div>
+              <span id="route-distance-pill" class="pill">-- km</span>
+            </div>
+
+            <h3 class="mt-20">2. Arrival Time &amp; Escalation Window</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Estimated Travel Duration (min)</span>
+                <input type="number" id="trip-eta-min" min="2" max="480" value="20" />
+              </label>
+              <label class="field">
+                <span>Or Exact Arrival Clock Time</span>
+                <input type="time" id="trip-eta-clock" />
+              </label>
+            </div>
+
+            <div class="preset-group">
+              <span class="field-label">Alert contacts if you don't check in on time:</span>
+              <div class="preset-pills" id="trip-preset-pills">
+                <button type="button" class="preset-pill" data-preset="quick" data-first="5" data-all="10">Quick (5m / 10m)</button>
+                <button type="button" class="preset-pill active" data-preset="standard" data-first="10" data-all="20">Standard (10m / 20m)</button>
+                <button type="button" class="preset-pill" data-preset="relaxed" data-first="20" data-all="40">Relaxed (20m / 40m)</button>
+                <button type="button" class="preset-pill" data-preset="custom">Custom (2–60m)</button>
+              </div>
+              <div id="custom-timing-row" class="form-grid mt-10 hidden">
+                <label class="field">
+                  <span>First Contact Delay (2–60 min)</span>
+                  <input type="number" id="trip-first-delay" min="2" max="60" value="10" />
+                </label>
+                <label class="field">
+                  <span>Alert Everyone Delay (min)</span>
+                  <input type="number" id="trip-all-delay" min="4" max="120" value="20" />
+                </label>
+              </div>
+              <div id="clock-preview-strip" class="clock-strip"></div>
+            </div>
+
+            <h3 class="mt-20">3. Voice SOS Phrase &amp; Private Trip Details</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Voice SOS Language</span>
+                <select id="trip-voice-lang">
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                  <option value="mr">मराठी (Marathi)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Random / Innocuous SOS Phrase</span>
+                <select id="trip-voice-phrase"></select>
+              </label>
+            </div>
+            <label class="field mt-10">
+              <span>Or Custom Secret Phrase (optional)</span>
+              <input type="text" id="trip-voice-custom" placeholder="e.g. Tell Mom the basil plant needs water" />
+            </label>
+
+            <div class="form-grid mt-10">
+              <label class="field">
+                <span>Private Vehicle Plate (only visible to your 3 contacts)</span>
+                <input type="text" id="trip-plate" placeholder="Optional — e.g. MH 12 XX 0000" />
+              </label>
+              <label class="field">
+                <span>Private Cab/Ticket Photo (optional)</span>
+                <input type="file" id="trip-photo" accept="image/*" />
+              </label>
+            </div>
+
+            <button type="button" id="btn-start-trip" class="btn btn-primary btn-lg btn-full mt-20">
+              Start Protected Journey
+            </button>
+          </div>
+
+          <!-- ACTIVE TRIP PANEL -->
+          <div id="active-trip-panel" class="hidden">
+            <div class="active-trip-header">
+              <div>
+                <span class="eyebrow">Live Server-Backed Timer</span>
+                <h3 id="active-trip-route">Route in progress</h3>
+              </div>
+              <span id="active-escalation-badge" class="pill pill-sage">Monitoring</span>
+            </div>
+
+            <div class="countdown-box">
+              <div>
+                <span class="muted-label">Arrival Check-In</span>
+                <strong id="countdown-eta" class="mono-big">--:--</strong>
+                <small id="clock-eta-target">ETA --:--</small>
+              </div>
+              <div>
+                <span class="muted-label">Contact 1 Alert</span>
+                <strong id="countdown-stage1" class="mono-mid">--:--</strong>
+                <small id="clock-stage1-target">--:--</small>
+              </div>
+              <div>
+                <span class="muted-label">Alert All 3</span>
+                <strong id="countdown-stage2" class="mono-mid">--:--</strong>
+                <small id="clock-stage2-target">--:--</small>
+              </div>
+            </div>
+
+            <div id="reminder-feed" class="reminder-feed hidden"></div>
+            <div id="movement-warning-box" class="route-banner amber hidden"></div>
+            <div id="battery-breadcrumb-box" class="route-banner danger hidden">
+              <div>
+                <strong>Low Battery Warning (14%)</strong>
+                <p>All 3 trusted contacts received your last location snapshot. Server timer stays active.</p>
+              </div>
+            </div>
+
+            <!-- Voice SOS Live Bar -->
+            <div class="voice-sos-box">
+              <div>
+                <strong>Voice SOS Listener</strong>
+                <p id="active-voice-phrase-display" class="muted-text">Phrase: "Did I leave the stove on"</p>
+                <small id="voice-transcript-status" class="muted-text">Mic idle</small>
+              </div>
+              <div class="voice-btn-group">
+                <button type="button" id="btn-toggle-voice" class="btn btn-sage-soft btn-sm">Start Mic</button>
+                <button type="button" id="btn-voice-demo" class="btn btn-ghost btn-sm">Voice Demo</button>
+                <button type="button" id="btn-simulate-phrase" class="btn btn-danger-soft btn-sm">Simulate Phrase</button>
+              </div>
+            </div>
+
+            <!-- Primary Emergency & Check-In Controls -->
+            <div class="sos-hold-wrap">
+              <button type="button" id="btn-hold-sos" class="btn-sos-hold">
+                <span>HOLD 1.5s FOR IMMEDIATE SOS</span>
+                <small>Alerts all 3 trusted contacts instantly</small>
+                <span id="sos-hold-progress" class="sos-progress"></span>
+              </button>
+            </div>
+
+            <div class="travel-action-grid">
+              <button type="button" id="btn-arrived-safe" class="btn btn-primary">I Arrived Safely</button>
+              <button type="button" id="btn-add-time" class="btn btn-sage-soft">+10 Min (PIN)</button>
+              <button type="button" id="btn-travel-fakecall" class="btn btn-sage-outline">Fake Call</button>
+              <button type="button" id="btn-travel-disguise" class="btn btn-sage-outline">Calculator Disguise</button>
+              <button type="button" id="btn-travel-safespots" class="btn btn-sage-soft" data-view="community">Safe Spots</button>
+              <button type="button" id="btn-wipe-trip" class="btn btn-ghost">Stop &amp; Wipe Data</button>
+            </div>
+
+            <!-- Hackathon Demo Simulator Controls -->
+            <details class="demo-drawer">
+              <summary>Hackathon Demo Controls (Simulate GPS, Battery &amp; Escalation)</summary>
+              <div class="demo-controls-grid">
+                <button type="button" id="btn-demo-step" class="btn btn-chip">Advance GPS Along Route</button>
+                <button type="button" id="btn-demo-drift" class="btn btn-chip">Simulate Route Drift + Stop</button>
+                <button type="button" id="btn-demo-battery15" class="btn btn-chip">Simulate 14% Battery Alert</button>
+                <button type="button" id="btn-demo-ff10" class="btn btn-chip">Fast-Forward +10 Min</button>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Right column: Live Google Map + Nearest Help Spot -->
+        <div class="panel map-panel">
+          <div class="map-toolbar">
+            <span id="travel-map-status" class="muted-text">Map ready</span>
+            <div class="map-toolbar-actions">
+              <span id="live-battery-pill" class="pill">Device Status: Online</span>
+              <span id="live-share-link-pill" class="pill pill-sage hidden">Live Portal Active</span>
+            </div>
+          </div>
+          <div id="travel-map" class="map-canvas"></div>
+          <div class="help-points-strip">
+            <div class="panel-title-row">
+              <h4>Nearest Help Spot &amp; 24h Safe Places</h4>
+              <span class="pill pill-sage">24h Medicals &amp; Lit Kiosks</span>
+            </div>
+            <div id="travel-nearest-spotlight" class="nearest-spotlight"></div>
+            <div id="nearest-help-list" class="help-cards-grid mt-10"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: COMMUNITY SAFETY MAP & SAFE SPOTS -->
+    <section id="view-community" class="view">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow">Community Intelligence &amp; 24h Shelters</span>
+          <h2>Safety Reports &amp; Nearest Help Spots</h2>
+        </div>
+        <div class="badge-row">
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggle-heatmap" />
+            <span>Aggregated Heatmap</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggle-admin-mode" />
+            <span>Moderator Verification Mode</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <!-- Nearest Help Spot spotlight on Community page too -->
+          <div class="nearest-help-section">
+            <div class="panel-title-row">
+              <h3>Nearest Help Spot</h3>
+              <button type="button" id="btn-community-gps" class="btn btn-chip">Use My GPS</button>
+            </div>
+            <p class="muted-text mb-12">Click anywhere on the map to find the closest 24-hour medical, lit station, or safe booth near a dark road.</p>
+            <div id="community-nearest-spotlight" class="nearest-spotlight"></div>
+            <div id="community-safe-spots-list" class="help-cards-grid mt-10"></div>
+          </div>
+
+          <hr class="divider" />
+
+          <div class="auth-tabs" id="community-form-mode-tabs">
+            <button type="button" id="tab-mode-report" class="auth-tab active">Report Unsafe Spot</button>
+            <button type="button" id="tab-mode-safespot" class="auth-tab">Add 24h Safe Spot</button>
+          </div>
+
+          <!-- Form A: Unsafe Report -->
+          <form id="report-form" class="compact-form">
+            <div class="form-grid">
+              <label class="field">
+                <span>Category</span>
+                <select id="rep-category" required>
+                  <option value="Dark Street">Dark Street</option>
+                  <option value="Cab / Auto Concern">Cab / Auto Concern</option>
+                  <option value="Unsafe Area">Unsafe Area</option>
+                  <option value="Infrastructure">Infrastructure</option>
+                  <option value="Verified Safe Corridor">Verified Safe Corridor</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Severity</span>
+                <select id="rep-severity" required>
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Short Title</span>
+              <input type="text" id="rep-title" placeholder="e.g. Broken streetlights near bus bay" required />
+            </label>
+            <label class="field">
+              <span>Details (vehicle license plates are blocked)</span>
+              <textarea id="rep-desc" rows="2" placeholder="Describe lighting, surroundings, or time pattern without naming individuals or plates"></textarea>
+            </label>
+            <div class="map-pick-bar">
+              <button type="button" id="btn-pick-report-loc" class="btn btn-chip">Click Map to Pin</button>
+              <span id="rep-coords-label" class="muted-text">Using demo center</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full mt-10">Post Anonymous Report</button>
+          </form>
+
+          <!-- Form B: Add 24h Safe Spot -->
+          <form id="safespot-form" class="compact-form hidden">
+            <div class="form-grid">
+              <label class="field">
+                <span>Safe Spot Type</span>
+                <select id="ss-type" required>
+                  <option value="24h Medical">24h Medical / Pharmacy</option>
+                  <option value="24h Safe Spot">24h Lit Fuel / Cafe</option>
+                  <option value="24h Hospital">24h Hospital</option>
+                  <option value="Safe Spot">Staffed Security Booth</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Open Hours</span>
+                <input type="text" id="ss-hours" value="Open 24 Hours" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Place Name</span>
+              <input type="text" id="ss-name" placeholder="e.g. Wellness Forever 24h Pharmacy" required />
+            </label>
+            <label class="field">
+              <span>Safety Note</span>
+              <input type="text" id="ss-note" placeholder="e.g. Bright storefront & staff present all night on dark stretch" />
+            </label>
+            <div class="map-pick-bar">
+              <span class="muted-text">Uses your currently pinned map location above</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full mt-10">Add Safe Spot to Map</button>
+          </form>
+
+          <hr class="divider" />
+
+          <div class="panel-title-row">
+            <h3>Recent Local Reports</h3>
+            <select id="rep-filter-category" class="input-compact">
+              <option value="all">All Categories</option>
+              <option value="Dark Street">Dark Street</option>
+              <option value="Cab / Auto Concern">Cab / Auto Concern</option>
+              <option value="Unsafe Area">Unsafe Area</option>
+              <option value="Infrastructure">Infrastructure</option>
+              <option value="Verified Safe Corridor">Verified Safe Corridor</option>
+            </select>
+          </div>
+          <div id="community-reports-list" class="reports-scroll"></div>
+        </div>
+
+        <div class="panel map-panel">
+          <div class="map-toolbar">
+            <span class="muted-text">Green stars = 24h Safe Spots · Pins = Reports (click map to update Nearest Help Spot)</span>
+            <span id="community-count-pill" class="pill">0 reports</span>
+          </div>
+          <div id="community-map" class="map-canvas map-tall"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: CONTACTS, PINS & PRIVACY SETUP -->
+    <section id="view-setup" class="view">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow">Trusted Circle &amp; Privacy</span>
+          <h2>Emergency Contacts, Dual PINs &amp; Data Controls</h2>
+        </div>
+      </div>
+
+      <div class="setup-grid">
+        <!-- 3 Emergency Contacts -->
+        <div class="panel">
+          <div class="panel-title-row">
+            <h3>3 Emergency Contacts</h3>
+            <span class="pill">Contact 1 alerted first</span>
+          </div>
+          <p class="muted-text mb-12">At your first delay, Contact 1 is notified first to check on you. At your second delay (or SOS/Duress), all 3 contacts are alerted.</p>
+          <div id="contacts-editor" class="contacts-editor"></div>
+          <button type="button" id="btn-save-contacts" class="btn btn-primary btn-full mt-12">Save 3 Emergency Contacts</button>
+        </div>
+
+        <!-- Normal & Duress PINs + Privacy -->
+        <div class="panel">
+          <h3>Normal PIN &amp; Duress PIN</h3>
+          <p class="muted-text mb-12">Both PINs work inside the Calculator Disguise. Your Duress PIN silently alerts all 3 contacts and wipes active trip info from the screen.</p>
+          <form id="pins-form" class="compact-form">
+            <div class="form-grid">
+              <label class="field">
+                <span>Normal PIN (4–6 digits)</span>
+                <input type="password" id="setup-normal-pin" inputmode="numeric" pattern="\d{4,6}" placeholder="e.g. 2580" required />
+              </label>
+              <label class="field">
+                <span>Duress PIN (distinct 4–6 digits)</span>
+                <input type="password" id="setup-duress-pin" inputmode="numeric" pattern="\d{4,6}" placeholder="e.g. 9999" required />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-sage-soft btn-full mt-10">Update Dual PINs</button>
+          </form>
+
+          <hr class="divider" />
+
+          <h3>Privacy &amp; Data Sovereignty</h3>
+          <div class="privacy-controls">
+            <label class="field">
+              <span>Location Precision Shared with Contacts</span>
+              <select id="priv-precision">
+                <option value="circle">Search Circle Only (~150m privacy radius)</option>
+                <option value="exact">Exact GPS Coordinates</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Auto-Delete Trip History After</span>
+              <select id="priv-retention">
+                <option value="1">24 Hours</option>
+                <option value="7">7 Days</option>
+                <option value="30">30 Days</option>
+              </select>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="priv-anon-community" checked />
+              <span>Always post community reports anonymously (never attach profile or plate)</span>
+            </label>
+            <button type="button" id="btn-save-privacy" class="btn btn-primary btn-full">Save Privacy Preferences</button>
+            <div class="danger-zone-row">
+              <button type="button" id="btn-wipe-all-trips" class="btn btn-danger-soft btn-sm">Wipe All My Trips &amp; Alerts</button>
+              <button type="button" id="btn-delete-account" class="btn btn-danger btn-sm">Delete Account Data</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: TRUSTED CONTACT PORTAL & DEMO INBOX -->
+    <section id="view-portal" class="view">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow">Emergency Contact View</span>
+          <h2>Trusted Contact Live Portal &amp; Alert Log</h2>
+        </div>
+        <div class="badge-row">
+          <input type="text" id="portal-token-input" class="input-compact" placeholder="Paste share token…" />
+          <button type="button" id="btn-load-portal-token" class="btn btn-sage-soft btn-sm">Load Shared Trip</button>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <h3>Live Trip Snapshot (Contact View)</h3>
+          <div id="portal-trip-card" class="portal-card">
+            <p class="muted-text">Start a journey (or load a share link) to see what your 3 trusted contacts see in real time: last location + age, search circle, and Contact 1 escalation controls.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title-row">
+            <h3>Dispatched Alerts Inbox</h3>
+            <button type="button" id="btn-refresh-alerts" class="btn btn-ghost btn-sm">Refresh</button>
+          </div>
+          <div id="alerts-inbox-list" class="reports-scroll"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AUTH MODAL (Sign Up / Login + Server CAPTCHA) -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="auth-modal-title">Sign In to SafeSignal</h3>
+        <button type="button" class="icon-close" data-close-modal="auth-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" id="tab-login" class="auth-tab active">Login</button>
+        <button type="button" id="tab-signup" class="auth-tab">Sign Up</button>
+      </div>
+      <form id="auth-form" class="compact-form">
+        <div id="signup-extra-fields" class="hidden">
+          <label class="field">
+            <span>Full Name</span>
+            <input type="text" id="auth-name" placeholder="e.g. Ananya Sharma" />
+          </label>
+          <div class="form-grid">
+            <label class="field">
+              <span>Normal PIN (4–6 digits)</span>
+              <input type="password" id="auth-normal-pin" inputmode="numeric" placeholder="2580" />
+            </label>
+            <label class="field">
+              <span>Duress PIN (4–6 digits)</span>
+              <input type="password" id="auth-duress-pin" inputmode="numeric" placeholder="9999" />
+            </label>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Email Address</span>
+          <input type="email" id="auth-email" required placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="auth-password" required placeholder="Minimum 6 characters" />
+        </label>
+
+        <div class="captcha-box">
+          <div id="captcha-svg-wrap" class="captcha-svg-wrap" aria-live="polite"></div>
+          <div class="captcha-input-col">
+            <button type="button" id="btn-refresh-captcha" class="btn btn-ghost btn-sm">Refresh CAPTCHA</button>
+            <input type="text" id="auth-captcha-answer" placeholder="Type code shown" autocomplete="off" required />
+          </div>
+        </div>
+
+        <div id="auth-error-msg" class="error-banner hidden"></div>
+        <button type="submit" id="btn-auth-submit" class="btn btn-primary btn-full">Login</button>
+      </form>
+      <div class="modal-footer-note">
+        <span>Just exploring the hackathon prototype?</span>
+        <button type="button" id="btn-modal-demo-login" class="btn btn-sage-soft btn-sm">Use Demo Account (Aarohi)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOOGLE MAPS API KEY MODAL -->
+  <div id="maps-key-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Google Maps API Configuration</h3>
+        <button type="button" class="icon-close" data-close-modal="maps-key-modal" aria-label="Close">&times;</button>
+      </div>
+      <p class="muted-text">SafeSignal supports Google Maps JS API &amp; Places Autocomplete. Paste your API key below (or set <code>GOOGLE_MAPS_API_KEY</code> in <code>.env</code>). Without a key, OpenStreetMap fallback works automatically.</p>
+      <label class="field mt-10">
+        <span>Google Maps JavaScript API Key</span>
+        <input type="text" id="input-google-maps-key" placeholder="AIzaSy..." />
+      </label>
+      <div class="hero-cta-row mt-12">
+        <button type="button" id="btn-save-maps-key" class="btn btn-primary">Apply &amp; Load Google Maps</button>
+        <button type="button" id="btn-clear-maps-key" class="btn btn-ghost">Use OpenStreetMap Fallback</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN PROMPT MODAL -->
+  <div id="pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="pin-modal-title">Enter Normal PIN</h3>
+        <button type="button" class="icon-close" data-close-modal="pin-modal" aria-label="Close">&times;</button>
+      </div>
+      <p id="pin-modal-desc" class="muted-text">Confirm with your Normal PIN.</p>
+      <form id="pin-modal-form">
+        <input type="password" id="pin-modal-input" inputmode="numeric" class="pin-big-input" placeholder="••••" />
+        <div id="pin-modal-error" class="error-banner hidden"></div>
+        <button type="submit" id="btn-pin-modal-submit" class="btn btn-primary btn-full mt-12">Confirm</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- OFFLINE SAFETY CARD MODAL -->
+  <div id="offline-card-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Saved Emergency Safety Card</h3>
+        <button type="button" class="icon-close" data-close-modal="offline-card-modal" aria-label="Close">&times;</button>
+      </div>
+      <p class="muted-text">Saved locally in your browser so your trusted contacts and nearest 24h safe spots stay visible even without internet.</p>
+      <div id="offline-card-body" class="offline-card-body"></div>
+    </div>
+  </div>
+
+  <!-- FAKE CALL OVERLAY -->
+  <div id="fake-call-overlay" class="fakecall-overlay hidden" role="dialog" aria-modal="true">
+    <div class="fakecall-card">
+      <span class="eyebrow">Incoming Call</span>
+      <h2>Maa (Home)</h2>
+      <p>Trusted Contact · Mobile</p>
+      <div id="fakecall-timer" class="fakecall-timer hidden">00:00</div>
+      <p id="fakecall-script" class="fakecall-script hidden">"Hey, I'm waiting right outside the 24h medical near the main gate — I can see you on the live map. Keep walking toward the lit counter."</p>
+      <div class="fakecall-actions">
+        <button type="button" id="btn-fakecall-decline" class="btn btn-danger">End Call</button>
+        <button type="button" id="btn-fakecall-answer" class="btn btn-primary">Answer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALCULATOR DISGUISE OVERLAY -->
+  <div id="calculator-overlay" class="calc-overlay hidden" role="dialog" aria-modal="true" aria-label="Calculator">
+    <div id="calc-shell" class="calc-shell">
+      <div class="calc-top-meta">
+        <span>Standard</span>
+        <button type="button" id="btn-calc-hint" class="calc-subtle-btn" title="Unlock tip">?</button>
+      </div>
+      <div id="calc-decoy-banner" class="calc-decoy-banner hidden">
+        <span>Quick Notes: Groceries — milk, oats, green tea</span>
+      </div>
+      <div class="calc-display-wrap">
+        <div id="calc-expression" class="calc-expr">0</div>
+        <div id="calc-display" class="calc-display">0</div>
+      </div>
+      <div class="calc-grid">
+        <button type="button" class="calc-key muted" data-key="AC">AC</button>
+        <button type="button" class="calc-key muted" data-key="+/-">+/-</button>
+        <button type="button" class="calc-key muted" data-key="%">%</button>
+        <button type="button" class="calc-key op" data-key="/">÷</button>
+
+        <button type="button" class="calc-key" data-key="7">7</button>
+        <button type="button" class="calc-key" data-key="8">8</button>
+        <button type="button" class="calc-key" data-key="9">9</button>
+        <button type="button" class="calc-key op" data-key="*">×</button>
+
+        <button type="button" class="calc-key" data-key="4">4</button>
+        <button type="button" class="calc-key" data-key="5">5</button>
+        <button type="button" class="calc-key" data-key="6">6</button>
+        <button type="button" class="calc-key op" data-key="-">−</button>
+
+        <button type="button" class="calc-key" data-key="1">1</button>
+        <button type="button" class="calc-key" data-key="2">2</button>
+        <button type="button" class="calc-key" data-key="3">3</button>
+        <button type="button" class="calc-key op" data-key="+">+</button>
+
+        <button type="button" class="calc-key wide" data-key="0">0</button>
+        <button type="button" class="calc-key" data-key=".">.</button>
+        <button type="button" class="calc-key eq" data-key="=">=</button>
+      </div>
+      <p id="calc-hint-text" class="calc-hint-text hidden">Enter Normal PIN + <strong>=</strong> to unlock SafeSignal, or Duress PIN + <strong>=</strong> for silent SOS &amp; decoy wipe.</p>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

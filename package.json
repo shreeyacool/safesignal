@@ -1,0 +1,19 @@
+{
+  "name": "safesignal",
+  "version": "1.0.0",
+  "description": "SafeSignal: Intelligent Personal Safety & Emergency Response System (Hackathon Prototype)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test tests/server.test.js"
+  },
+  "keywords": [
+    "safety",
+    "sos",
+    "pwa",
+    "google-maps",
+    "hackathon"
+  ],
+  "license": "MIT"
+}
