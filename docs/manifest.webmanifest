@@ -1,0 +1,9 @@
+{
+  "name": "SafeSignal — Personal Safety & Check-In",
+  "short_name": "SafeSignal",
+  "description": "Plan with local reports, travel with a check-in timer, and alert trusted contacts if you don't check in.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7F3",
+  "theme_color": "#3A5A45"
+}
